@@ -1,0 +1,5 @@
+1;10;100;TextA1;Item1
+2;20;200;TextA2;Item2
+3;30;300;TextA3;Item3
+4;40;400;TextA4;Item4
+5;50;500;TextA;Item5

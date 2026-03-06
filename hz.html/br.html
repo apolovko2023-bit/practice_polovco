@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CatBrawlers — Котячі Бої (2 гравці)</title>
+<style>
+  :root{--bg:#0b1020;--panel:#0f1724;--accent:#ff7bac;--muted:#98a0b3}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:linear-gradient(180deg,#071227,#0b1020); color:#e6eef8}
+  .wrap{max-width:1200px;margin:16px auto;padding:16px}
+  header{display:flex;align-items:center;gap:12px}
+  h1{margin:0;font-size:20px}
+  #gameArea{display:flex;gap:12px;margin-top:12px}
+  canvas#game{background:linear-gradient(#6eb7ff14,#081724);border-radius:12px;border:2px solid rgba(255,255,255,0.03)}
+  .side{width:320px}
+  .panel{background:rgba(255,255,255,0.04);padding:12px;border-radius:12px}
+  .hud{display:flex;flex-direction:column;gap:8px}
+  .bar{height:18px;background:rgba(255,255,255,0.06);border-radius:8px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#ff7bac,#ffcc7b);width:100%;}
+  .controls{margin-top:8px;font-size:13px;color:var(--muted)}
+  button{background:var(--accent);border:0;padding:8px 12px;border-radius:8px;color:#fff;cursor:pointer}
+  .small{font-size:13px;color:var(--muted)}
+  .center{display:flex;align-items:center;justify-content:center}
+  .overlay{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+  .modal{background:var(--panel);padding:18px;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,0.6);width:min(720px,94%)}
+  .row{display:flex;gap:8px;align-items:center}
+  .kbd{display:inline-block;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.03)}
+  .touch-controls{display:flex;gap:8px;flex-wrap:wrap}
+  .touch-btn{width:64px;height:64px;border-radius:10px;background:rgba(255,255,255,0.04);display:flex;justify-content:center;align-items:center;font-size:18px}
+  footer{margin-top:12px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>CatBrawlers — Котячі Бої (2 гравці)</h1>
+        <div class="small">Грати на одному комп'ютері або на планшеті: керуй лапками та бийся у веселих поєдинках!</div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button id="startBtn">Почати гру</button>
+        <button id="settingsBtn" class="small">Налаштування</button>
+      </div>
+    </header>
+
+    <div id="gameArea">
+      <canvas id="game" width="960" height="540"></canvas>
+
+      <div class="side">
+        <div class="panel hud">
+          <div class="row"><div style="flex:1"><strong>Гравець 1</strong><div class="small">(ліворуч)</div></div><div id="p1wins" class="small">Виграші: 0</div></div>
+          <div class="bar" style="margin-top:6px"><i id="hp1" style="width:100%"></i></div>
+          <div class="small">Енергія: <span id="stam1">100</span></div>
+          <div style="height:8px"></div>
+          <div class="row"><div style="flex:1"><strong>Гравець 2</strong><div class="small">(праворуч)</div></div><div id="p2wins" class="small">Виграші: 0</div></div>
+          <div class="bar" style="margin-top:6px"><i id="hp2" style="width:100%"></i></div>
+          <div class="small">Енергія: <span id="stam2">100</span></div>
+
+          <div style="margin-top:12px" class="small">Керування (ПК):</div>
+          <div class="small">Гравець1: <span class="kbd">A</span>/<span class="kbd">D</span> рух, <span class="kbd">W</span> стрибок, <span class="kbd">S</span> атака, <span class="kbd">Q</span> блок, <span class="kbd">E</span> спец</div>
+          <div class="small">Гравець2: <span class="kbd">←</span>/<span class="kbd">→</span> рух, <span class="kbd">↑</span> стрибок, <span class="kbd">↓</span> атака, <span class="kbd">.</span> блок, <span class="kbd">/</span> спец</div>
+
+          <div style="margin-top:8px;display:flex;gap:8px"><button id="resetBtn" class="small">Скинути рахунок</button><button id="toggleAI" class="small">Проти AI</button></div>
+        </div>
+
+        <div class="panel" style="margin-top:12px">
+          <div style="font-weight:700">Налаштування</div>
+          <div class="small" style="margin-top:8px">Швидкість гри, сила ударів, режим Best-of</div>
+          <div style="margin-top:8px" class="row"><label class="small">Швидкість: </label><input id="gameSpeed" type="range" min="0.6" max="1.6" step="0.1" value="1"></div>
+          <div style="margin-top:8px" class="row"><label class="small">Рахунок до перемоги: </label><input id="toWin" type="number" min="1" max="9" value="3" style="width:70px;margin-left:6px"></div>
+        </div>
+
+        <div class="panel" style="margin-top:12px">
+          <div style="font-weight:700">Торкніться екрану (мобільний)</div>
+          <div class="touch-controls" style="margin-top:8px">
+            <div class="touch-btn" id="p1-left">◀</div>
+            <div class="touch-btn" id="p1-right">▶</div>
+            <div class="touch-btn" id="p1-jump">↑</div>
+            <div class="touch-btn" id="p1-attack">⚔</div>
+            <div class="touch-btn" id="p1-block">🛡</div>
+          </div>
+          <div class="small" style="margin-top:8px">(праворуч — схожі кнопки для гравця 2 при мобільному режимі)</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>Гра створена як самодостатній HTML+JS файл — збережи та запусти у браузері.</footer>
+  </div>
+
+  <!-- Modal templates -->
+  <div id="modalRoot" style="display:none"></div>
+
+<script>
+// CatBrawlers — main game script
+(() => {
+  // Canvas
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width; const H = canvas.height;
+
+  // UI elements
+  const startBtn = document.getElementById('startBtn');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const toggleAI = document.getElementById('toggleAI');
+  const hp1El = document.getElementById('hp1');
+  const hp2El = document.getElementById('hp2');
+  const stam1El = document.getElementById('stam1');
+  const stam2El = document.getElementById('stam2');
+  const p1winsEl = document.getElementById('p1wins');
+  const p2winsEl = document.getElementById('p2wins');
+  const gameSpeedInput = document.getElementById('gameSpeed');
+  const toWinInput = document.getElementById('toWin');
+  const evaluateBtn = document.getElementById('evaluate');
+
+  // Touch controls
+  const p1Left = document.getElementById('p1-left');
+  const p1Right = document.getElementById('p1-right');
+  const p1Jump = document.getElementById('p1-jump');
+  const p1Attack = document.getElementById('p1-attack');
+  const p1Block = document.getElementById('p1-block');
+
+  // Game parameters
+  let gameSpeed = parseFloat(gameSpeedInput.value);
+  let toWin = parseInt(toWinInput.value,10);
+  let bestOf = toWin;
+
+  // Internal state
+  let lastTime = 0;
+  let running = false;
+  let aiEnabled = false;
+
+  // Players
+  const groundY = H - 80;
+  function createPlayer(side){
+    return {
+      side: side, // 'left' or 'right'
+      x: side==='left' ? 160 : W-160,
+      y: groundY,
+      vx: 0,
+      vy: 0,
+      w: 72,
+      h: 72,
+      facing: side==='left' ? 1 : -1, // 1 -> right-facing sprite? we'll use flip
+      maxHP: 100,
+      hp:100,
+      stamina:100,
+      grounded:true,
+      jumping:false,
+      attacking:false,
+      attackTimer:0,
+      block:false,
+      specialTimer:0,
+      color: side==='left' ? '#ffb6d0' : '#b6d9ff',
+      name: side==='left' ? 'P1' : 'P2',
+      wins:0
+    };
+  }
+
+  const p1 = createPlayer('left');
+  const p2 = createPlayer('right');
+
+  // Controls
+  const keys = {};
+  window.addEventListener('keydown', (e)=>{ keys[e.key]=true; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); });
+  window.addEventListener('keyup', (e)=>{ keys[e.key]=false; });
+
+  // Touch mapping for player1 (mobile)
+  const touchState = {p1Left:false,p1Right:false,p1Jump:false,p1Attack:false,p1Block:false};
+  const mapTouchBtn = (el,prop)=>{ el.addEventListener('touchstart',(e)=>{ e.preventDefault(); touchState[prop]=true; }); el.addEventListener('touchend',(e)=>{ e.preventDefault(); touchState[prop]=false; }); };
+  mapTouchBtn(p1Left,'p1Left'); mapTouchBtn(p1Right,'p1Right'); mapTouchBtn(p1Jump,'p1Jump'); mapTouchBtn(p1Attack,'p1Attack'); mapTouchBtn(p1Block,'p1Block');
+
+  // Simple audio engine (beeps) using WebAudio
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audioCtx = AudioCtx ? new AudioCtx() : null;
+  function beep(freq, time=0.06, type='sine', vol=0.08){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type=type; o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+time); }
+
+  // Physics constants
+  const GRAVITY = 1400; // px/s^2
+  const MOVE_SPEED = 220; // px/s
+  const JUMP_V = -520; // px/s
+  const FRICTION = 0.85;
+
+  // Combat constants
+  const ATTACK_DURATION = 0.28; // s
+  const ATTACK_RANGE = 56; // px
+  const ATTACK_DAMAGE = 14;
+  const SPECIAL_COST = 40;
+  const BLOCK_REDUCTION = 0.45;
+  const STAMINA_MAX = 100;
+
+  // Rounds
+  let roundActive = false; let roundTimer=0;
+
+  // Utility functions
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+  function resetRound(){ p1.x = 160; p2.x = W-160; p1.hp = p1.maxHP; p2.hp = p2.maxHP; p1.stamina = STAMINA_MAX; p2.stamina = STAMINA_MAX; p1.vx=p2.vx=0; p1.vy=p2.vy=0; p1.grounded=p2.grounded=true; roundActive=true; }
+
+  function applyInputToPlayer(player, input){ // input: {left,right,jump,attack,block,special}
+    // movement
+    let move = 0;
+    if(input.left) move -= 1;
+    if(input.right) move += 1;
+    player.vx = move * MOVE_SPEED * gameSpeed;
+    if(move!==0) player.facing = move>0 ? 1 : -1;
+
+    // jump
+    if(input.jump && player.grounded){ player.vy = JUMP_V; player.grounded=false; player.jumping=true; }
+
+    // block
+    player.block = !!input.block && player.stamina>2;
+
+    // attack
+    if(input.attack && !player.attacking && player.stamina>6){ player.attacking=true; player.attackTimer = ATTACK_DURATION; player.stamina = clamp(player.stamina-10,0,STAMINA_MAX); beep(700,0.06,'square',0.12); }
+
+    // special
+    if(input.special && player.stamina>=SPECIAL_COST && player.specialTimer<=0){ player.specialTimer = 1.0; player.stamina -= SPECIAL_COST; beep(1100,0.14,'sawtooth',0.14); }
+  }
+
+  // AI simple behavior for P2 when enabled
+  function aiCompute(player, enemy){ const dist = enemy.x - player.x; const sign = dist>0 ? 1 : -1; const out = {left:false,right:false,jump:false,attack:false,block:false,special:false};
+    // basic follow, attack when close
+    if(Math.abs(dist) > 110) { out.right = sign>0; out.left = sign<0; }
+    else { // close: sometimes attack
+      if(Math.random() < 0.02) out.attack = true;
+      if(Math.random() < 0.01 && player.grounded) out.jump = true;
+      if(player.hp < 40 && player.stamina>30 && Math.random()<0.02) out.special = true;
+    }
+    // block sometimes when low hp
+    if(player.hp < 30 && Math.random() < 0.02) out.block = true;
+    return out; }
+
+  // Game loop
+  function update(dt){ // dt in seconds
+    // inputs for p1
+    const p1input = {
+      left: keys['a'] || keys['A'] || touchState.p1Left,
+      right: keys['d'] || keys['D'] || touchState.p1Right,
+      jump: keys['w'] || keys['W'] || touchState.p1Jump,
+      attack: keys['s'] || keys['S'] || touchState.p1Attack,
+      block: keys['q'] || keys['Q'] || touchState.p1Block,
+      special: keys['e'] || keys['E']
+    };
+    // inputs for p2
+    const p2input = aiEnabled ? aiCompute(p2,p1) : {
+      left: keys['ArrowLeft'], right: keys['ArrowRight'], jump: keys['ArrowUp'], attack: keys['ArrowDown'], block: keys['.'], special: keys['/']
+    };
+
+    applyInputToPlayer(p1, p1input);
+    applyInputToPlayer(p2, p2input);
+
+    // physics integrate
+    [p1,p2].forEach(p=>{
+      // gravity
+      p.vy += GRAVITY * dt;
+      // integrate
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      // ground collision
+      if(p.y >= groundY){ p.y = groundY; p.vy = 0; p.grounded = true; p.jumping=false; }
+      // clamp to stage
+      const minX = 48; const maxX = W - 48;
+      p.x = clamp(p.x, minX, maxX);
+      // stamina regen
+      if(!p.attacking && !p.block && p.stamina < STAMINA_MAX){ p.stamina = clamp(p.stamina + 22 * dt, 0, STAMINA_MAX); }
+      // attacking timer
+      if(p.attacking){ p.attackTimer -= dt; if(p.attackTimer <= 0){ p.attacking = false; p.attackTimer = 0; }
+      }
+      if(p.specialTimer > 0){ p.specialTimer = clamp(p.specialTimer - dt, 0, 10); }
+      // small friction
+      p.vx *= FRICTION;
+    });
+
+    // Combat resolution (simple hitboxes)
+    // When player is attacking and attack just started, check overlap
+    resolveAttack(p1, p2);
+    resolveAttack(p2, p1);
+
+    // update UI
+    hp1El.style.width = (p1.hp / p1.maxHP * 100) + '%';
+    hp2El.style.width = (p2.hp / p2.maxHP * 100) + '%';
+    stam1El.textContent = Math.round(p1.stamina);
+    stam2El.textContent = Math.round(p2.stamina);
+
+    // check round end
+    if(p1.hp <= 0 || p2.hp <= 0){ roundActive=false; if(p1.hp <= 0 && p2.hp <= 0){ // draw
+      showRoundResult('draw');
+    } else if(p1.hp <= 0){ p2.wins++; p2winsEl.textContent = 'Виграші: ' + p2.wins; showRoundResult('p2'); }
+    else { p1.wins++; p1winsEl.textContent = 'Виграші: ' + p1.wins; showRoundResult('p1'); } }
+  }
+
+  function resolveAttack(attacker, defender){ // apply damage only at attack start window
+    if(attacker.attacking && attacker.attackTimer > ATTACK_DURATION - 0.06){ // just started
+      // determine hitbox
+      const reach = ATTACK_RANGE + attacker.w/2;
+      const dir = attacker.facing; const ax = attacker.x + dir*(attacker.w/2 + reach);
+      // simple distance check
+      const dx = Math.abs(defender.x - ax);
+      const dy = Math.abs(defender.y - attacker.y);
+      if(dx < attacker.w*0.9 && dy < 64){ // hit
+        // compute damage
+        let dmg = ATTACK_DAMAGE;
+        if(defender.block) dmg = Math.round(dmg * (1 - BLOCK_REDUCTION));
+        // special reduces or amplifies
+        if(attacker.specialTimer > 0) { dmg = Math.round(dmg * 1.6); }
+        defender.hp = clamp(defender.hp - dmg, 0, defender.maxHP);
+        // knockback
+        defender.vx += (defender.x < attacker.x ? -1 : 1) * 180;
+        defender.vy = -80;
+        // stamina hit
+        defender.stamina = clamp(defender.stamina - 8, 0, STAMINA_MAX);
+        // sound
+        beep(400 + Math.random()*200, 0.06, 'sawtooth', 0.08);
+      }
+    }
+  }
+
+  // Rendering
+  function draw(){
+    // clear
+    ctx.clearRect(0,0,W,H);
+    // background gradient and floor
+    const bg = ctx.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0b1220'); bg.addColorStop(1,'#071227'); ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+    // arena - soft platform
+    ctx.fillStyle = '#0b2436'; ctx.fillRect(0, groundY+48, W, H-groundY-48);
+
+    // draw stage decorations (simple)
+    drawCrowd();
+
+    // draw players
+    drawPlayer(p1);
+    drawPlayer(p2);
+
+    // draw middle UI info
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(W/2-120,16,240,44);
+    ctx.fillStyle = '#fff'; ctx.font = '18px Inter'; ctx.textAlign='center'; ctx.fillText(p1.wins + ' : ' + p2.wins, W/2,46);
+  }
+
+  function drawCrowd(){ // simple repeated shapes for vibe
+    for(let i=0;i<30;i++){ const x = (i/30)*W; const h = 14 + (i%3)*6; ctx.fillStyle = `rgba(255,255,255,${0.015 + (i%5)*0.01})`; ctx.fillRect(x, groundY - 26 - h, 12, h); }
+    // spotlight
+    const grad = ctx.createRadialGradient(W/2, groundY-20, 40, W/2, groundY-20, 480); grad.addColorStop(0,'rgba(255,255,255,0.02)'); grad.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle = grad; ctx.fillRect(0,0,W,groundY+40);
+  }
+
+  function drawPlayer(p){ // simple stylized cat body
+    ctx.save();
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.x, groundY + p.h/2 + 8, p.w*0.6, 14,0,0,Math.PI*2); ctx.fill();
+    // body
+    ctx.translate(p.x, p.y - p.h/2);
+    // facing flip
+    ctx.scale(p.facing,1);
+    // body rect
+    ctx.fillStyle = p.color; roundRect(ctx, -p.w/2, -p.h/2, p.w, p.h, 12); ctx.fill();
+    // ears
+    ctx.fillStyle = shade(p.color, -12);
+    ctx.beginPath(); ctx.moveTo(-p.w/2 + 8, -p.h/2 + 8); ctx.lineTo(-p.w/2 + 18, -p.h/2 - 22); ctx.lineTo(-p.w/2 + 34, -p.h/2 + 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.w/2 - 8 - 16, -p.h/2 + 8); ctx.lineTo(p.w/2 - 8 - 4, -p.h/2 - 22); ctx.lineTo(p.w/2 - 8 + 12, -p.h/2 + 2); ctx.fill();
+    // face
+    ctx.fillStyle = shade(p.color, 10); ctx.beginPath(); ctx.arc(0, -6, 18, 0, Math.PI*2); ctx.fill();
+    // eyes
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(-6, -8, 4, 5, 0,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(6, -8, 4,5,0,0,Math.PI*2); ctx.fill();
+    // mouth
+    ctx.strokeStyle = '#6b3131'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-4, -0); ctx.quadraticCurveTo(0,6,4,0); ctx.stroke();
+
+    // attack visual
+    if(p.attacking){ ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.ellipse(p.w/2 + 20, 0, 34, 28, 0,0,Math.PI*2); ctx.fill(); }
+    if(p.specialTimer>0){ // glow effect
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle='rgba(255,200,200,0.18)'; ctx.beginPath(); ctx.ellipse(0,0, p.w*1.6, p.h*1.6, 0,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; }
+
+    ctx.restore();
+  }
+
+  function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  function shade(hex, percent){ // simple shade: hex to rgb
+    const f=parseInt(hex.slice(1),16),t=percent<0?0:255,p= Math.abs(percent)/100; const R=f>>16,G=f>>8&0x00FF,B=f&0x0000FF; const newR=Math.round((t-R)*p)+R, newG=Math.round((t-G)*p)+G, newB=Math.round((t-B)*p)+B; return `rgb(${newR},${newG},${newB})`; }
+
+  // Round result
+  function showRoundResult(winner){ running=false; let title=''; if(winner==='draw'){ title='Нічия!'; } else if(winner==='p1'){ title='Гравець 1 переміг раунд!'; } else { title='Гравець 2 переміг раунд!'; }
+    // present modal
+    showModal(title + '\nНатисни Продовжити, щоб наступний раунд.');
+    // check match end
+    if(p1.wins >= toWin || p2.wins >= toWin){ const matchWinner = p1.wins > p2.wins ? 'Гравець 1' : 'Гравець 2'; showModal(matchWinner + ' виграв матч! Перезапускити?'); p1.wins = p2.wins = 0; p1winsEl.textContent='Виграші: 0'; p2winsEl.textContent='Виграші: 0'; }
+    // reset round a bit after modal
+    setTimeout(()=>{ resetRound(); running=true; lastTime = performance.now(); loop(lastTime); }, 800);
+  }
+
+  function showModal(text){ const overlay = document.createElement('div'); overlay.className='overlay'; overlay.style.zIndex=9999; overlay.innerHTML = `<div class="modal"><div style="white-space:pre-wrap">${text}</div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button id="closeModal">Продовжити</button></div></div>`; document.body.appendChild(overlay); document.getElementById('closeModal').addEventListener('click', ()=>{ document.body.removeChild(overlay); }); }
+
+  // Main loop
+  function loop(ts){ if(!running) return; const now = ts; const dt = Math.min(0.032, (now - lastTime)/1000); lastTime = now; update(dt); draw(); requestAnimationFrame(loop); }
+
+  // Controls events for starting
+  startBtn.addEventListener('click', ()=>{ running = true; resetRound(); if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); lastTime = performance.now(); loop(lastTime); });
+  resetBtn.addEventListener('click', ()=>{ p1.wins = p2.wins = 0; p1winsEl.textContent='Виграші: 0'; p2winsEl.textContent='Виграші: 0'; });
+  toggleAI.addEventListener('click', ()=>{ aiEnabled = !aiEnabled; toggleAI.textContent = aiEnabled ? 'AI увімкнено' : 'Проти AI'; });
+  gameSpeedInput.addEventListener('input', ()=>{ gameSpeed = parseFloat(gameSpeedInput.value); });
+  toWinInput.addEventListener('change', ()=>{ toWin = parseInt(toWinInput.value,10); });
+
+  // expose evaluate quick button (not necessary but useful)
+  // keyboard help: allow restart with R
+  window.addEventListener('keydown',(e)=>{ if(e.key==='r' || e.key==='R'){ resetRound(); } });
+
+  // initial draw
+  ctx.clearRect(0,0,W,H); draw();
+
+})();
+</script>
+</body>
+</html>

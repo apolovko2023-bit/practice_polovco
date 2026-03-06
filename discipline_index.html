@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+     <link rel="stylesheet" href="style.css">
+     <script src="discipline_index_test.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discipline Form</title>
+</head>
+<body>
+    <div class="container">
+        <h1>Here you can see the table of disciplines</h1>
+        <h2>Here is the table:</h2>
+    
+    <div class="table-container">
+        <h2>Submitted Records</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Faculty Name</th>
+                    <th>Group Number</th>
+                    <th>Faculty Number</th>
+                    <th>Grade</th>
+                    <th>Course</th>
+                    <th>Actions</th> <!-- Доданий стовпець для кнопок -->
+                </tr>
+            </thead>
+            <tbody id="table_discipline">
+                <tr th:each="discipline : ${discipline}">
+                    <td th:text="${discipline.id}"></td>
+                    <td th:text="${discipline.faculty_name}"></td>
+                    <td th:text="${discipline.group_number}"></td>
+                    <td th:text="${discipline.faculty_number}"></td>
+                    <td th:text="${discipline.grade}"></td>
+                    <td th:text="${discipline.course}"></td>
+                    <td>
+                        <button class="edit-btn">Edit</button>
+                        <button class="save-btn" style="display: none;">Save</button>
+                        <button class="delete-btn">Delete</button>
+                    </td>
+                </tr>
+            </tbody>     
+        </table>
+    </div>
+</body>
+</html>
